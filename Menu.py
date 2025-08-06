@@ -21,6 +21,9 @@ ground = Rect((0, 550), (WIDTH, 50))# type: ignore
 block_ground = []
 paredes = []
 
+#cross configuration
+cross = Actor('cross')
+
 # Player Configuration
 player = Actor('player_idle')
 player.pos = 100, 56
@@ -33,6 +36,7 @@ vel_y = 0
 
 #Obstacles 
 wall_speed = 4
+ground_speed = 4
 
 # Flags
 #Player
@@ -86,7 +90,7 @@ def set_volume():
     sounds.sfx_jump.set_volume(0.07)
 
 def set_pause():
-    
+    pass
 
 def set_music_background():
     music.play('music_fast.ogg')
@@ -99,7 +103,7 @@ def set_ground():
     # === HANDLERS === #
 def criar_parede():
     """Cria uma parede com altura aleatória, feita de blocos."""
-    altura_em_blocos = random.randint(2, 4)  # 2 a 5 blocos de altura
+    altura_em_blocos = random.randint(1, 3)  # 2 a 5 blocos de altura
     parede = []
 
     for i in range(altura_em_blocos):
@@ -165,10 +169,10 @@ def handle_player_movement():
     global player_is_moving
     global player_speed
 
-    if keyboard.left:# type: ignore
+    if keyboard.a:# type: ignore
         player.x -= player_speed
         player_is_moving = True
-    elif keyboard.right:# type: ignore
+    elif keyboard.d:# type: ignore
         player.x += player_speed
         player_is_moving = True
     else:
@@ -216,11 +220,14 @@ def init_ground():
 # Move os blocks e reposiciona os que saíram da tela
 def handle_ground_animation():
     for block in block_ground:
-        block.x -= 3
+        block.x -= ground_speed
 
     for block in block_ground:
         if block.right < 0:
             block.left = max(b.right for b in block_ground)
+
+def on_mouse_move(pos):
+    cross.pos = pos
 
 init_ground()
 set_volume()
@@ -238,11 +245,13 @@ def draw():
        set_menu() 
     elif game_state == "playing":
         player.draw()
+        
         set_ground()
     elif game_state == "game_over":
         handle_show_score()
         if keyboard.RETURN:# type: ignore
             handle_restart_game() 
+    cross.draw()
     
 # Update
 def update():
