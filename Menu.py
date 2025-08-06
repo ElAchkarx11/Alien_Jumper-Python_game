@@ -4,212 +4,274 @@ import random
 
 # ====== VARIABLES =======#
 
-# Screen Width and Height of the map
+# Screen dimensions
 WIDTH = 600
 HEIGHT = 600
 
-# Gravity of the game
+# Gravity constant
 GRAVITY = 2
 
-# Score of the game
+# Score management
 score = 0
-final_score = [0]
+final_scores = [0]
 
-# Define Ground and Obstacles
-ground = Rect((0, 550), (WIDTH, 50))# type: ignore
+# Ground and obstacles
+ground = Rect((0, 550), (WIDTH, 50))  # type: ignore
 
 block_ground = []
-paredes = []
+walls = []
+wall_Score = 1
+# Crosshair configuration
+crosshair = Actor('cross')
 
-#cross configuration
-cross = Actor('cross')
-
-# Player Configuration
+# Player configuration
 player = Actor('player_idle')
 player.pos = 100, 56
+
+player_frames = ['player_walk_a', 'player_walk_b']
+player_frame_index = 0
+player_animation_timer = 0
 
 player_is_moving = False
 player_speed = 5
 jump_force = 40
 
-vel_y = 0
+vertical_velocity = 0
 
-#Obstacles 
+# Enemy (Fly)
+enemy_fly = Actor('enemy_fly_1')
+enemy_fly_type = "fly"
+enemy_fly_frames = ['enemy_fly_1', 'enemy_fly_2', 'enemy_fly_3']
+enemy_fly_frame_index = 0
+enemy_fly_animation_timer = 0
+fly_Score = 2
+
+# Enemy (Slime)
+enemy_slime = Actor('enemy_slime_1')
+enemy_slime_type = "slime"
+enemy_slime_frames = ['enemy_slime_1', 'enemy_slime_2']
+enemy_slime_frame_index = 0
+enemy_slime_animation_timer = 0
+slime_Score = 2
+
+# Obstacle configuration
 wall_speed = 4
 ground_speed = 4
 
 # Flags
-#Player
 is_jumping = False
 
-#config
-game_state = 'menu'  # Define the state of the game, can be 'Playing' or 'Game Over'
+# Game configuration
+game_state = 'menu'  # Can be 'menu', 'playing', or 'game_over'
+sound_fx = True
 
-#buttons
-start_button = Rect((WIDTH // 2 - 100, HEIGHT // 2 + 60), (200, 30))# type: ignore
-sound_button = Rect((WIDTH // 2 - 100, HEIGHT // 2 + 120), (200, 30))# type: ignore
-exit_button = Rect((WIDTH // 2 - 100, HEIGHT // 2 + 180), (200, 30))# type: ignore
-
+# Buttons
+start_button = Rect((WIDTH // 2 - 100, HEIGHT // 2 + 60), (200, 30))  # type: ignore
+sound_button = Rect((WIDTH // 2 - 100, HEIGHT // 2 + 120), (200, 30))  # type: ignore
+exit_button = Rect((WIDTH // 2 - 100, HEIGHT // 2 + 180), (200, 30))  # type: ignore
 
 # ===== FUNCTIONS ===== #
 
-    # === SETS ===#
-def set_player_sprite():
-    global player_is_moving
-    # (Aqui você pode implementar animações depois)
+def update_player_sprite():
+    global player_frame_index, player_animation_timer
+    player_animation_timer += 1
+    if player_animation_timer >= 10:
+        player_animation_timer = 0
+        player_frame_index = (player_frame_index + 1) % len(player_frames)
+        player.image = player_frames[player_frame_index]
+    if is_jumping:
+        player.image = "player_jump"
 
-# Function to set the Score and Final Score
-def set_score(score, final_score):
-    #Score define
-    final_score.append(score)
-    
-def set_game_over():
+def update_enemy_fly_sprite():
+    global enemy_fly_frame_index, enemy_fly_animation_timer
+    enemy_fly_animation_timer += 1
+    if enemy_fly_animation_timer >= 10:
+        enemy_fly_animation_timer = 0
+        enemy_fly_frame_index = (enemy_fly_frame_index + 1) % len(enemy_fly_frames)
+        enemy_fly.image = enemy_fly_frames[enemy_fly_frame_index]
+        
+def update_enemy_slime_sprite():
+    global enemy_slime_frame_index, enemy_slime_animation_timer
+    enemy_slime_animation_timer += 1
+    if enemy_slime_animation_timer >= 10:
+        enemy_slime_animation_timer = 0
+        enemy_slime_frame_index = (enemy_slime_frame_index + 1) % len(enemy_slime_frames)
+        enemy_slime.image = enemy_slime_frames[enemy_slime_frame_index]
+
+def update_enemy_position(enemy_type):
+    if enemy_type == "fly":
+        enemy_fly.pos = (WIDTH + random.randint(200, 600), 200)
+        print(f"Fly pos: {enemy_fly.pos}")
+        
+    if enemy_type == "slime":
+        enemy_slime.pos = (WIDTH + random.randint(50, 600), 520)
+        print(f"slime pos: {enemy_slime.pos}")
+        
+def save_score():
+    final_scores.append(score)
+
+def trigger_game_over():
     global game_state
-    sounds.sfx_hurt.play()# type: ignore
-    set_score(score, final_score)
-    for parede in paredes:           # parede é uma lista de blocos
-        for bloco in parede:         # bloco é um Actor
-            bloco.left = WIDTH + 100
+    sounds.sfx_hurt.play()  # type: ignore
+    save_score()
+    for wall in walls:
+        for block in wall:
+            block.left = WIDTH + 100
     game_state = "game_over"
 
-def set_menu():
-    screen.draw.text("Alien Jumper", center=(WIDTH // 2, 150), fontsize=80, color="white")# type: ignore
-    screen.draw.filled_rect(start_button, (0, 128, 255))# type: ignore
-    screen.draw.text("PLAY", center=start_button.center, fontsize=40, color="white")# type: ignore
-    
-    screen.draw.filled_rect(sound_button, (0, 128, 255))# type: ignore
-    screen.draw.text("SOUND", center=sound_button.center, fontsize=40, color="white")# type: ignore
-    
-    screen.draw.filled_rect(exit_button, (0, 128, 255))# type: ignore
-    screen.draw.text("EXIT", center=exit_button.center, fontsize=40, color="white")# type: ignore
+def draw_menu():
+    screen.draw.text("Alien Jumper", center=(WIDTH // 2, 150), fontsize=80, color="white")  # type: ignore
+    screen.draw.filled_rect(start_button, (0, 128, 255))  # type: ignore
+    screen.draw.text("PLAY", center=start_button.center, fontsize=40, color="white")  # type: ignore
+    screen.draw.filled_rect(sound_button, (0, 128, 255))  # type: ignore
+    screen.draw.text("SOUND", center=sound_button.center, fontsize=40, color="white")  # type: ignore
+    screen.draw.filled_rect(exit_button, (0, 128, 255))  # type: ignore
+    screen.draw.text("EXIT", center=exit_button.center, fontsize=40, color="white")  # type: ignore
+
 
 def set_volume():
-    music.set_volume(0.03)
-    sounds.sfx_coin.set_volume(0.07)
-    sounds.sfx_hurt.set_volume(0.07)
-    sounds.sfx_jump.set_volume(0.07)
+    if sound_fx:
+        music.set_volume(0.03)
+        sounds.sfx_coin.set_volume(0.07)
+        sounds.sfx_hurt.set_volume(0.07)
+        sounds.sfx_jump.set_volume(0.07)
+    else:
+        music.set_volume(0.0)
+        sounds.sfx_coin.set_volume(0.0)
+        sounds.sfx_hurt.set_volume(0.0)
+        sounds.sfx_jump.set_volume(0.0)
 
-def set_pause():
-    pass
-
-def set_music_background():
+def play_background_music():
     music.play('music_fast.ogg')
 
-def set_ground():
+def draw_ground():
     for block in block_ground:
         block.draw()
-    
 
-    # === HANDLERS === #
-def criar_parede():
-    """Cria uma parede com altura aleatória, feita de blocos."""
-    altura_em_blocos = random.randint(1, 3)  # 2 a 5 blocos de altura
-    parede = []
+def create_wall():
+    height_blocks = random.randint(1, 3)
+    wall = []
+    for i in range(height_blocks):
+        block = Actor("block_wall")
+        block.left = WIDTH
+        block.bottom = HEIGHT - (i * 64) - 50
+        wall.append(block)
+    return wall
+walls.append(create_wall())
 
-    for i in range(altura_em_blocos):
-        bloco = Actor("block_wall")  # sprite do bloco da parede
-        bloco.left = WIDTH
-        bloco.bottom = HEIGHT - (i * 64) - 50
-        parede.append(bloco)
+def update_obstacles():
+    global score, wall_speed
+    for wall in walls:
+        for block in wall:
+            block.x -= wall_speed
 
-    return parede
-
-# Inicia com uma parede
-paredes.append(criar_parede())
-
-def handle_obstacles():
-    global score, wall_speed, paredes
-
-    for parede in paredes:
-        for bloco in parede:
-            bloco.x -= wall_speed
-
-    # Verifica se a primeira parede saiu da tela
-    primeira = paredes[0]
-    if all(bloco.right < 0 for bloco in primeira):
-        paredes.pop(0)  # remove a antiga
-        paredes.append(criar_parede())  # adiciona nova
-        score += 1
+    first_wall = walls[0]
+    if all(block.right < 0 for block in first_wall):
+        walls.pop(0)
+        walls.append(create_wall())
+        addScore(wall_Score)
         sounds.sfx_coin.play()
 
     if score > 10:
         wall_speed = 6
+        ground_speed = 6
+
+def update_enemy_fly():
+    speed = 2
+
+    enemy_fly.x -= speed
+    enemy_fly.y = ground.y - 200
+
+def update_enemy_slime():
+    speed = 2
+    enemy_slime.x -= speed
 
 def handle_jump():
-    global vel_y, is_jumping
-
-    # Aplica pulo só se estiver no chão
-    if keyboard.SPACE and not is_jumping:# type: ignore
-        
-        sounds.sfx_jump.play()# type: ignore
-        vel_y = -jump_force
+    global vertical_velocity, is_jumping
+    if keyboard.SPACE and not is_jumping:  # type: ignore
+        sounds.sfx_jump.play()  # type: ignore
+        vertical_velocity = -jump_force
         is_jumping = True
 
-def handle_gravity_and_check_collision():
-    global vel_y, is_jumping
-
-    vel_y += GRAVITY
-    player.y += vel_y
-
-    # Clean when ultrapass the ground
-    if vel_y > 0 and player.bottom >= ground.top:
+def apply_gravity_and_check_ground():
+    global vertical_velocity, is_jumping
+    vertical_velocity += GRAVITY
+    player.y += vertical_velocity
+    if vertical_velocity > 0 and player.bottom >= ground.top:
         player.bottom = ground.top
-        vel_y = 0
+        vertical_velocity = 0
         is_jumping = False
 
-def handle_check_collision():
-    for parede in paredes:       # parede é lista de blocos (Actors)
-        for bloco in parede:     # bloco é um Actor
-            if player.colliderect(bloco):
-                set_game_over()
-               
-                
+def check_collisions():
+    for wall in walls:
+        for block in wall:
+            if player.colliderect(block):
+                trigger_game_over()
+         # Colisão com slime
+    if player.colliderect(enemy_slime):
+        trigger_game_over()
+
+    # Colisão com fly
+    if player.colliderect(enemy_fly):
+        trigger_game_over()
 
 def handle_player_movement():
     global player_is_moving
-    global player_speed
-
-    if keyboard.a:# type: ignore
+    if keyboard.a:  # type: ignore
         player.x -= player_speed
         player_is_moving = True
-    elif keyboard.d:# type: ignore
+    elif keyboard.d:  # type: ignore
         player.x += player_speed
         player_is_moving = True
     else:
         player_is_moving = False
-    
-    player.x = max(0 + player.width // 2, min(WIDTH - player.width // 2, player.x))
 
-def handle_restart_game():
-    global game_state, player, score
+    player.x = max(player.width // 2, min(WIDTH - player.width // 2, player.x))
+
+def restart_game():
+    global game_state, score
     game_state = "playing"
     player.pos = 100, 56
     score = 0
-    for parede in paredes:           # parede é uma lista de blocos
-        for bloco in parede:         # bloco é um Actor
-            bloco.left = WIDTH + 100
-def handle_show_score():
-    global final_score, score
-    maior_score = max(final_score)
-    
-    screen.draw.text("Game Over! Press Enter to Restart", center=(WIDTH // 2, HEIGHT // 2), fontsize=40, color="red")# type: ignore
-    screen.draw.text(f"Score: {score}", center=(WIDTH // 2, HEIGHT // 2 + 40), fontsize=40, color="red")# type: ignore
-    screen.draw.text(f"Melhor Score: {maior_score}", center=(WIDTH // 2, HEIGHT // 2 + 60), fontsize=40, color="red")# type: ignore
+    update_enemy_position(enemy_fly_type)
+    update_enemy_position(enemy_slime_type)
+    for wall in walls:
+        for block in wall:
+            block.left = WIDTH + 100
 
-# ===== CLICK EVENTS ===== #
+def addScore(score_value):
+    global score
+    score += score_value
+
+def show_score():
+    best_score = max(final_scores)
+    screen.draw.text("Game Over! Press Enter to Restart", center=(WIDTH // 2, HEIGHT // 2), fontsize=40, color="red")  # type: ignore
+    screen.draw.text(f"Score: {score}", center=(WIDTH // 2, HEIGHT // 2 + 40), fontsize=40, color="red")  # type: ignore
+    screen.draw.text(f"Best Score: {best_score}", center=(WIDTH // 2, HEIGHT // 2 + 80), fontsize=40, color="red")  # type: ignore
+
+# ===== MOUSE EVENTS ===== #
 
 def on_mouse_down(pos):
-    global game_state
-    if(game_state == "menu"):
+    global game_state, sound_fx
+    if game_state == "menu":
         if start_button.collidepoint(pos):
             game_state = "playing"
-        #if sound_button.collidepoint(pos):
-            #sounds.effects.stop()
+            update_enemy_position(enemy_fly_type)
+            update_enemy_position(enemy_slime_type)
+        if sound_button.collidepoint(pos):
+            sound_fx = not sound_fx
         if exit_button.collidepoint(pos):
             exit()
+    elif game_state == "playing":
+        if enemy_fly.collidepoint(pos):
+            addScore(fly_Score)
+            update_enemy_position(enemy_fly_type)
+        if enemy_slime.collidepoint(pos):
+            addScore(slime_Score)
+            update_enemy_position(enemy_slime_type)
 
-# ===== INITS =====#
-# Cria blocos de chão suficientes para cobrir a tela (mais 1 extra)
+# ===== INITIALIZATION ===== #
+
 def init_ground():
     for x in range(0, WIDTH + 64, 64):
         block = Actor('block_ground')
@@ -217,7 +279,6 @@ def init_ground():
         block.left = x
         block_ground.append(block)
 
-# Move os blocks e reposiciona os que saíram da tela
 def handle_ground_animation():
     for block in block_ground:
         block.x -= ground_speed
@@ -227,44 +288,47 @@ def handle_ground_animation():
             block.left = max(b.right for b in block_ground)
 
 def on_mouse_move(pos):
-    cross.pos = pos
+    crosshair.pos = pos
 
 init_ground()
-set_volume()
-set_music_background()
+play_background_music()
 
-# Draw
 def draw():
-    screen.clear()    
-    screen.fill((135, 206, 235))  # Cor do céu # type: ignore
-    for parede in paredes:
-        for bloco in parede:
-            bloco.draw()
+    screen.clear()
+    screen.fill((135, 206, 235))  # Sky blue # type: ignore
+    for wall in walls:
+        for block in wall:
+            block.draw()
     screen.draw.text(f"Score: {score}", (10, 10), fontsize=40, color="white")
     if game_state == "menu":
-       set_menu() 
+        draw_menu()
     elif game_state == "playing":
         player.draw()
-        
-        set_ground()
+        enemy_fly.draw()
+        enemy_slime.draw()
+        draw_ground()
     elif game_state == "game_over":
-        handle_show_score()
-        if keyboard.RETURN:# type: ignore
-            handle_restart_game() 
-    cross.draw()
-    
-# Update
+        show_score()
+        if keyboard.RETURN:  # type: ignore
+            restart_game()
+    crosshair.draw()
+
 def update():
+    set_volume()
     if game_state == "playing":
         handle_ground_animation()
         handle_player_movement()
         handle_jump()
-        handle_gravity_and_check_collision()
-        set_player_sprite()
-        handle_obstacles()
-        handle_check_collision()
-    else:
-        if keyboard.RETURN: # type: ignore
-            handle_restart_game() 
+        update_enemy_slime()
+        update_enemy_fly()
+        
+        apply_gravity_and_check_ground()
+        update_player_sprite()
+        update_enemy_fly_sprite()
+        update_enemy_slime_sprite()
+        update_obstacles()
+        check_collisions()
+    elif keyboard.RETURN:  # type: ignore
+        restart_game()
 
 pgzrun.go()
